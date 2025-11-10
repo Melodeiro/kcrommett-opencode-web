@@ -1,0 +1,127 @@
+# =============================================================================
+# OpenCode Web - Docker Compose Configuration
+# =============================================================================
+# Production-ready configuration for Coolify deployment
+# Includes persistent storage, health checks, and security best practices
+# =============================================================================
+
+version: '3.8'
+
+services:
+  # ---------------------------------------------------------------------------
+  # OpenCode Web Application
+  # ---------------------------------------------------------------------------
+  opencode-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - NODE_ENV=production
+
+    image: opencode-web:latest
+
+    container_name: opencode-web
+
+    # Restart policy for production reliability
+    restart: unless-stopped
+
+    # Port mapping
+    ports:
+      - "${OPENCODE_WEB_PORT:-3000}:3000"
+
+    # Environment variables
+    environment:
+      # Node environment
+      - NODE_ENV=production
+
+      # Web server configuration
+      - OPENCODE_WEB_HOST=0.0.0.0
+      - OPENCODE_WEB_PORT=3000
+
+      # OpenCode server URL (required)
+      # Connect to external OpenCode server
+      - OPENCODE_SERVER_URL=${OPENCODE_SERVER_URL:-http://host.docker.internal:4096}
+
+      # Optional: Disable bundled server (always use external)
+      - OPENCODE_WEB_DISABLE_BUNDLED_SERVER=true
+
+      # Optional: Base path for reverse proxy deployments
+      - VITE_BASE_PATH=${VITE_BASE_PATH:-}
+
+      # Optional: PWA assets URL for CDN
+      - VITE_PWA_ASSETS_URL=${VITE_PWA_ASSETS_URL:-}
+
+    # Volumes for persistent data
+    volumes:
+      # Session data persistence (if storing sessions locally)
+      - opencode-sessions:/app/data/sessions
+
+      # Logs persistence
+      - opencode-logs:/app/logs
+
+      # Cache persistence for faster restarts
+      - opencode-cache:/app/.cache
+
+    # Health check configuration
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+    # Resource limits for production stability
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+    # Security options
+    security_opt:
+      - no-new-privileges:true
+
+    # Network configuration
+    networks:
+      - opencode-network
+
+# -----------------------------------------------------------------------------
+# Named Volumes for Data Persistence
+# -----------------------------------------------------------------------------
+volumes:
+  # Session data storage
+  opencode-sessions:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./data/sessions
+
+  # Application logs
+  opencode-logs:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./data/logs
+
+  # Cache directory
+  opencode-cache:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./data/cache
+
+# -----------------------------------------------------------------------------
+# Network Configuration
+# -----------------------------------------------------------------------------
+networks:
+  opencode-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16

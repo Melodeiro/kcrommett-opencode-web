@@ -1,0 +1,3 @@
+[submodule "opencode-web"]
+	path = opencode-web
+	url = https://github.com/kcrommett/opencode-web.git
